@@ -430,27 +430,52 @@ export default function App() {
     setCheckedAnswers({});
   };
 
-  const clearWordByNumber = (wordNumber) => {
-    const word = puzzle.words.find(w => w.number === wordNumber);
+  const clearWordByNumber = (wordNumber, direction) => {
+    // Find the specific word by number and optionally direction
+    let word;
+    if (direction) {
+      word = puzzle.words.find(w => w.number === wordNumber && w.direction === direction);
+    }
+    if (!word) {
+      word = puzzle.words.find(w => w.number === wordNumber);
+    }
     if (!word) return;
 
     const newAnswers = { ...userAnswers };
-    const wordIdx = puzzle.words.indexOf(word);
+    const newChecked = Object.keys(checkedAnswers).length > 0 ? { ...checkedAnswers } : null;
 
+    // For each cell of the word, delete ALL answer keys that reference that cell
     for (let i = 0; i < word.word.length; i++) {
-      const key = `${wordIdx}-${i}`;
-      delete newAnswers[key];
+      let cellRow, cellCol;
+      if (word.direction === 'across') {
+        cellRow = word.row;
+        cellCol = word.col + i;
+      } else {
+        cellRow = word.row + i;
+        cellCol = word.col;
+      }
+
+      // Find ALL words that pass through this cell and delete their answer keys for this cell
+      puzzle.words.forEach((w, wIdx) => {
+        let letterIdx = -1;
+        if (w.direction === 'across' && w.row === cellRow && cellCol >= w.col && cellCol < w.col + w.word.length) {
+          letterIdx = cellCol - w.col;
+        } else if (w.direction === 'down' && w.col === cellCol && cellRow >= w.row && cellRow < w.row + w.word.length) {
+          letterIdx = cellRow - w.row;
+        }
+
+        if (letterIdx >= 0) {
+          const answerKey = `${wIdx}-${letterIdx}`;
+          delete newAnswers[answerKey];
+          if (newChecked) {
+            delete newChecked[answerKey];
+          }
+        }
+      });
     }
 
     setUserAnswers(newAnswers);
-
-    // Also clear check marks for this word
-    if (Object.keys(checkedAnswers).length > 0) {
-      const newChecked = { ...checkedAnswers };
-      for (let i = 0; i < word.word.length; i++) {
-        const key = `${wordIdx}-${i}`;
-        delete newChecked[key];
-      }
+    if (newChecked) {
       setCheckedAnswers(newChecked);
     }
 
@@ -762,6 +787,10 @@ export default function App() {
                     </div>
                   ))}
                 </div>
+                <div className="mt-3 text-xs text-gray-500 space-y-0.5">
+                  <div><strong>Ctrl/Cmd + Backspace</strong>: Ganzes Wort l&ouml;schen</div>
+                  <div><strong>Tab</strong>: Richtung wechseln (Waagerecht/Senkrecht)</div>
+                </div>
               </div>
 
               {/* Clues */}
@@ -776,7 +805,7 @@ export default function App() {
                             <span className="font-bold">{word.number}.</span> {word.clue}
                           </div>
                           <button
-                            onClick={() => clearWordByNumber(word.number)}
+                            onClick={() => clearWordByNumber(word.number, 'across')}
                             className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-red-400 hover:text-red-600 hover:bg-red-50 rounded"
                             title={`Eingabe f\u00fcr ${word.number} l\u00f6schen`}
                           >
@@ -797,7 +826,7 @@ export default function App() {
                             <span className="font-bold">{word.number}.</span> {word.clue}
                           </div>
                           <button
-                            onClick={() => clearWordByNumber(word.number)}
+                            onClick={() => clearWordByNumber(word.number, 'down')}
                             className="opacity-0 group-hover:opacity-100 transition-opacity p-1 text-red-400 hover:text-red-600 hover:bg-red-50 rounded"
                             title={`Eingabe f\u00fcr ${word.number} l\u00f6schen`}
                           >
